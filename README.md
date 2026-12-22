@@ -63,7 +63,8 @@ and can be removed at any time. Your normal Gmail password is never used.
 | `SMTP_PASSWORD` | The 16-letter app password, without spaces |
 | `NOTIFY_EMAIL` | The address to send the details to (can be the same Gmail) |
 
-Secrets stay hidden even though this repo is public, and the logs never show the IP.
+Secrets stay hidden even though this repo is public. Once the server exists, the run summary
+shows its details, public IP included, so anyone who opens this repo's Actions can see that IP.
 
 ## 4. Start it and check the logs
 
@@ -77,7 +78,8 @@ Secrets stay hidden even though this repo is public, and the logs never show the
 
 ## 5. When it succeeds
 
-- You get an email "Your free Oracle A1 server is ready" with all the details and the ssh command.
+- The run summary shows all the details (name, shape, region, image, public and private IP, ssh command).
+- You get an email "Your free Oracle A1 server is ready" with the same details.
 - The workflow then switches itself off (Actions shows it as disabled).
 - If the email secrets are missing or wrong, the "Email the server details" step goes red and the
   workflow stays on; fix the secrets and the next run sends the email, then switches off.

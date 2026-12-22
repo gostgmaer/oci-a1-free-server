@@ -10,9 +10,10 @@
 # Exits non-zero only for real problems (bad secrets, limits, unknown errors).
 #
 # When a server exists, it writes its details (including the public IP) to the file
-# named by $DETAILS_FILE, for the workflow to email. That file is never printed.
+# named by $DETAILS_FILE. The workflow emails that file and shows it in the run summary
+# (the owner chose to show the public IP there).
 #
-# It never prints OCIDs, keys or the public IP, so the logs are safe in a public repo.
+# It never prints OCIDs or keys.
 
 set -euo pipefail
 
@@ -53,7 +54,6 @@ write_details() {
     if [[ "$state" == "RUNNING" && -n "$ip" ]]; then break; fi
     sleep 10
   done
-  if [[ -n "$ip" ]]; then echo "::add-mask::$ip"; fi
   log "Server state: ${state:-unknown}. Public IP found: $([[ -n "$ip" ]] && echo yes || echo not yet)."
   {
     echo "Your free Oracle Cloud A1 server is ready."

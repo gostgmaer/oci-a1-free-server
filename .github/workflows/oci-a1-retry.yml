@@ -73,14 +73,19 @@ jobs:
 
       - name: Summary
         if: always()
+        env:
+          DETAILS_FILE: ${{ runner.temp }}/server-details.txt
         run: |
           case "${{ steps.launch.outputs.result }}" in
-            created) msg="Server created. The details are emailed to you; the IP is also in the Oracle console under Compute > Instances > a1-free-ubuntu." ;;
-            exists)  msg="An A1 server already exists. Its details are emailed to you." ;;
+            created) msg="Server created. Details below, and emailed to you." ;;
+            exists)  msg="An A1 server already exists. Details below, and emailed to you." ;;
             retry)   msg="Oracle had no A1 capacity this time. The next scheduled run will try again." ;;
             *)       msg="The run stopped on an error. Open the 'Try to create the A1 server' step for details." ;;
           esac
           echo "### $msg" >> "$GITHUB_STEP_SUMMARY"
+          if [ -s "$DETAILS_FILE" ]; then
+            { echo; echo '```'; cat "$DETAILS_FILE"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Email the server details
         id: email

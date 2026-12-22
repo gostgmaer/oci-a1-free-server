@@ -4,12 +4,14 @@ name: Oracle A1 free server retry
 # (2 OCPU / 12 GB, Ubuntu 24.04 aarch64, SSH only) and turns itself off
 # once the server exists.
 #
-# Schedule: every 15 minutes. Standard runners are free in a PUBLIC repo.
-# In a private repo, use "41 */2 * * *" (every 2 hours) to stay inside
-# GitHub Free's included Actions minutes.
+# Schedule: every 5 minutes from 4:15 to 6:00 AM IST (22:45 to 00:30 UTC),
+# when demand in India is lowest. Standard runners are free in a PUBLIC repo.
+# GitHub can start scheduled runs a few minutes late when it is busy.
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "45,50,55 22 * * *"
+    - cron: "*/5 23 * * *"
+    - cron: "0-30/5 0 * * *"
   workflow_dispatch: {}
 
 permissions:

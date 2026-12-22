@@ -1,0 +1,79 @@
+# Oracle A1 free server: GitHub Actions retry
+
+Every 2 hours GitHub tries once to create a free Oracle Cloud server:
+VM.Standard.A1.Flex, 2 OCPU / 12 GB, Ubuntu 24.04 (Arm), India West (Mumbai), SSH only.
+When it succeeds, or if an A1 server already exists, the schedule turns itself off.
+
+Files:
+- `.github/workflows/oci-a1-retry.yml`: the schedule
+- `scripts/a1-launch.sh`: one launch attempt with the free-tier checks
+
+## Free minutes: public or private repo
+
+| Repo | GitHub Actions minutes | Schedule to use |
+|---|---|---|
+| Private (this repo) | GitHub Free includes $12 of Actions use a month, about 2,000 Linux minutes | Every 2 hours (already set: `"41 */2 * * *"`) |
+| Public | Free for standard runners, not counted against any allowance | Could use every 15 minutes: `"7,22,37,52 * * * *"` |
+
+Each run takes about 1 minute. Every 2 hours is about 360 runs a month, well inside the private allowance.
+Every 15 minutes would be about 2,900 runs, which only makes sense in a public repo.
+
+Secrets are encrypted and hidden in logs, and the script never prints your IDs, keys or the server's IP.
+
+## 1. The repo
+
+Already done: this private repo holds the workflow, the script and this README.
+
+## 2. Create an Oracle API key (in the console, no CLI needed)
+
+1. Sign in to the Oracle console. Profile icon (top right) > My profile.
+2. Under Resources, open Tokens and keys (API keys) > Add API key.
+3. Choose Generate API key pair > Download private key (a `.pem` file) > Add.
+4. Oracle shows a "Configuration file preview" with `user`, `fingerprint`, `tenancy` and `region`.
+   Keep that window open for the next step.
+
+Keep the `.pem` file private. Never paste it, or any code, into a chat.
+
+## 3. Add the repository secrets
+
+In the repo: Settings > Secrets and variables > Actions > New repository secret. Add six:
+
+| Name | Value |
+|---|---|
+| `OCI_USER_OCID` | `user=` value from the preview (starts `ocid1.user.`) |
+| `OCI_TENANCY_OCID` | `tenancy=` value (starts `ocid1.tenancy.`) |
+| `OCI_FINGERPRINT` | `fingerprint=` value (like `12:ab:...`) |
+| `OCI_REGION` | `ap-mumbai-1` |
+| `OCI_PRIVATE_KEY` | Open the downloaded `.pem` in Notepad and paste ALL of it, including the BEGIN and END lines |
+| `SSH_PUBLIC_KEY` | The one line from `C:\Users\<you>\.ssh\id_rsa.pub` (starts `ssh-rsa`) |
+
+## 4. Start it and check the logs
+
+1. Actions tab. If asked, click "I understand my workflows, go ahead and enable them".
+2. Click "Oracle A1 free server retry" > Run workflow > Run workflow, to test once now.
+3. Click the run > `launch` > open "Try to create the A1 server" to read the log.
+   The run page also shows a one-line summary at the bottom.
+   - "Oracle is out of A1 capacity right now": normal, it tries again in 2 hours.
+   - A red X: open the step; a wrong secret shows up here. GitHub also emails you about failed runs.
+4. Then just leave it. GitHub may run schedules a few minutes late at busy times.
+
+## 5. When it succeeds
+
+- The summary says "Server created" and the workflow switches itself off (Actions shows it as disabled).
+- The public IP is in the Oracle console: Compute > Instances > `a1-free-ubuntu` > Public IP address.
+- Connect from Windows PowerShell:
+
+```powershell
+ssh -i $HOME\.ssh\id_rsa ubuntu@<public-ip>
+```
+
+Then on the server: `sudo apt update && sudo apt upgrade -y`
+
+## Notes
+
+- Free-tier guards: the script refuses to run if A1 use would go past 2 OCPU / 12 GB or storage past 200 GB,
+  and it never creates a second A1 server. Nothing it creates is a paid resource.
+- It creates its own network once (`a1-vcn`, public subnet, internet gateway). Only SSH (22) and ping are open.
+  Ports 80/443 can be added later.
+- Oracle can reclaim Always Free servers that stay almost idle for 7 days, so keep something running on it.
+- After the server exists, you can delete the API key in My profile > Tokens and keys and the repo secrets.

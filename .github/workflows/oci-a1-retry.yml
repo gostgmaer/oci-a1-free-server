@@ -1,0 +1,85 @@
+name: Oracle A1 free server retry
+
+# Tries once per run to create an Always Free Oracle A1 server
+# (2 OCPU / 12 GB, Ubuntu 24.04 aarch64, SSH only) and turns itself off
+# once the server exists.
+#
+# Schedule: every 2 hours (about 360 runs a month), which keeps a PRIVATE repo
+# well inside GitHub Free's included Actions minutes (about 2,000 Linux minutes).
+# In a PUBLIC repo you could use "7,22,37,52 * * * *" (every 15 minutes).
+on:
+  schedule:
+    - cron: "41 */2 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: write   # needed only to disable this workflow when done
+
+concurrency:
+  group: oci-a1-retry
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install OCI CLI
+        run: |
+          python3 -m pip install --quiet --user oci-cli
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Write OCI config from secrets
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+        run: |
+          for v in OCI_USER_OCID OCI_TENANCY_OCID OCI_FINGERPRINT OCI_PRIVATE_KEY OCI_REGION; do
+            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is missing"; exit 1; fi
+          done
+          mkdir -p ~/.oci
+          umask 077
+          printf '%s\n' "$OCI_PRIVATE_KEY" > ~/.oci/oci_api_key.pem
+          cat > ~/.oci/config <<EOF
+          [DEFAULT]
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          tenancy=$OCI_TENANCY_OCID
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+          sed -i 's/^[[:space:]]*//' ~/.oci/config
+          chmod 600 ~/.oci/config ~/.oci/oci_api_key.pem
+
+      - name: Try to create the A1 server
+        id: launch
+        env:
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: bash scripts/a1-launch.sh
+
+      - name: Summary
+        if: always()
+        run: |
+          case "${{ steps.launch.outputs.result }}" in
+            created) msg="Server created. Find its public IP in the Oracle console: Compute > Instances > a1-free-ubuntu." ;;
+            exists)  msg="An A1 server already exists. Nothing to do." ;;
+            retry)   msg="Oracle had no A1 capacity this time. The next scheduled run will try again." ;;
+            *)       msg="The run stopped on an error. Open the 'Try to create the A1 server' step for details." ;;
+          esac
+          echo "### $msg" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Turn off this schedule
+        if: steps.launch.outputs.result == 'created' || steps.launch.outputs.result == 'exists'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable oci-a1-retry.yml --repo "$GITHUB_REPOSITORY"

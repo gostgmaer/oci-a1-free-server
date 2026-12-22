@@ -10,7 +10,7 @@
 # Exits non-zero only for real problems (bad secrets, limits, unknown errors).
 #
 # When a server exists, it writes its details (including the public IP) to the file
-# named by $DETAILS_FILE. The workflow emails that file and shows it in the run summary
+# named by $DETAILS_FILE. The workflow shows that file in the run summary
 # (the owner chose to show the public IP there).
 #
 # It never prints OCIDs or keys.
@@ -73,7 +73,7 @@ write_details() {
     echo "  ssh -i \$HOME\\.ssh\\id_rsa ubuntu@${ip:-<public-ip>}"
     echo
     echo "Oracle console: Compute > Instances > a1-free-ubuntu"
-    echo "The retry workflow turns itself off after this email."
+    echo "The retry workflow has turned itself off."
   } > "$DETAILS_FILE"
 }
 set_result() {

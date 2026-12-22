@@ -2,13 +2,12 @@
 
 Every 10 minutes from 4:15 to 6:00 AM IST, GitHub tries once to create a free Oracle Cloud server:
 VM.Standard.A1.Flex, 2 OCPU / 12 GB, Ubuntu 24.04 (Arm), India West (Mumbai), SSH only.
-When it succeeds, it emails you the server's details (name, shape, region, public IP, ssh command)
-and the schedule turns itself off. If the email can't be sent, it stays on and tries the email again.
+When it succeeds, the run summary shows the server's details (name, shape, region, public IP,
+ssh command) and the schedule turns itself off.
 
 Files:
 - `.github/workflows/oci-a1-retry.yml`: the schedule
 - `scripts/a1-launch.sh`: one launch attempt with the free-tier checks
-- `scripts/send-details.py`: emails the server details through Gmail
 
 ## Free minutes
 
@@ -47,22 +46,6 @@ In the repo: Settings > Secrets and variables > Actions > New repository secret.
 | `OCI_PRIVATE_KEY` | Open the downloaded `.pem` in Notepad and paste ALL of it, including the BEGIN and END lines |
 | `SSH_PUBLIC_KEY` | The one line from `C:\Users\<you>\.ssh\id_rsa.pub` (starts `ssh-rsa`) |
 
-## 3b. Add the email secrets (Gmail app password)
-
-The email is sent from your own Gmail with an app password, which works only for sending mail
-and can be removed at any time. Your normal Gmail password is never used.
-
-1. Gmail needs 2-Step Verification on: Google Account > Security > 2-Step Verification.
-2. Go to https://myaccount.google.com/apppasswords, name it `oci-a1`, press Create,
-   and copy the 16-letter password Google shows (only shown once).
-3. Add three more repository secrets the same way as above:
-
-| Name | Value |
-|---|---|
-| `SMTP_USERNAME` | Your Gmail address |
-| `SMTP_PASSWORD` | The 16-letter app password, without spaces |
-| `NOTIFY_EMAIL` | The address to send the details to (can be the same Gmail) |
-
 Secrets stay hidden even though this repo is public. Once the server exists, the run summary
 shows its details, public IP included, so anyone who opens this repo's Actions can see that IP.
 
@@ -79,10 +62,7 @@ shows its details, public IP included, so anyone who opens this repo's Actions c
 ## 5. When it succeeds
 
 - The run summary shows all the details (name, shape, region, image, public and private IP, ssh command).
-- You get an email "Your free Oracle A1 server is ready" with the same details.
 - The workflow then switches itself off (Actions shows it as disabled).
-- If the email secrets are missing or wrong, the "Email the server details" step goes red and the
-  workflow stays on; fix the secrets and the next run sends the email, then switches off.
 - The public IP is also in the Oracle console: Compute > Instances > `a1-free-ubuntu` > Public IP address.
 - Connect from Windows PowerShell:
 

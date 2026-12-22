@@ -2,8 +2,7 @@ name: Oracle A1 free server retry
 
 # Tries once per run to create an Always Free Oracle A1 server
 # (2 OCPU / 12 GB, Ubuntu 24.04 aarch64, SSH only). Once the server exists,
-# it emails the details (with the public IP) and turns itself off.
-# If the email can't be sent, it stays on and tries the email again next run.
+# it shows the details (with the public IP) in the run summary and turns itself off.
 #
 # Schedule: every 10 minutes from 4:15 to 6:00 AM IST (22:45 to 00:30 UTC),
 # when demand in India is lowest. Standard runners are free in a PUBLIC repo.
@@ -77,8 +76,8 @@ jobs:
           DETAILS_FILE: ${{ runner.temp }}/server-details.txt
         run: |
           case "${{ steps.launch.outputs.result }}" in
-            created) msg="Server created. Details below, and emailed to you." ;;
-            exists)  msg="An A1 server already exists. Details below, and emailed to you." ;;
+            created) msg="Server created. Details below." ;;
+            exists)  msg="An A1 server already exists. Details below." ;;
             retry)   msg="Oracle had no A1 capacity this time. The next scheduled run will try again." ;;
             *)       msg="The run stopped on an error. Open the 'Try to create the A1 server' step for details." ;;
           esac
@@ -87,18 +86,8 @@ jobs:
             { echo; echo '```'; cat "$DETAILS_FILE"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Email the server details
-        id: email
-        if: steps.launch.outputs.result == 'created' || steps.launch.outputs.result == 'exists'
-        env:
-          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
-          DETAILS_FILE: ${{ runner.temp }}/server-details.txt
-        run: python3 scripts/send-details.py
-
       - name: Turn off this schedule
-        if: steps.email.outcome == 'success'
+        if: steps.launch.outputs.result == 'created' || steps.launch.outputs.result == 'exists'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable oci-a1-retry.yml --repo "$GITHUB_REPOSITORY"

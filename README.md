@@ -1,6 +1,6 @@
 # Oracle A1 free server: GitHub Actions retry
 
-Every 2 hours GitHub tries once to create a free Oracle Cloud server:
+Every 15 minutes GitHub tries once to create a free Oracle Cloud server:
 VM.Standard.A1.Flex, 2 OCPU / 12 GB, Ubuntu 24.04 (Arm), India West (Mumbai), SSH only.
 When it succeeds, or if an A1 server already exists, the schedule turns itself off.
 
@@ -8,21 +8,18 @@ Files:
 - `.github/workflows/oci-a1-retry.yml`: the schedule
 - `scripts/a1-launch.sh`: one launch attempt with the free-tier checks
 
-## Free minutes: public or private repo
+## Free minutes
 
-| Repo | GitHub Actions minutes | Schedule to use |
-|---|---|---|
-| Private (this repo) | GitHub Free includes $12 of Actions use a month, about 2,000 Linux minutes | Every 2 hours (already set: `"41 */2 * * *"`) |
-| Public | Free for standard runners, not counted against any allowance | Could use every 15 minutes: `"7,22,37,52 * * * *"` |
-
-Each run takes about 1 minute. Every 2 hours is about 360 runs a month, well inside the private allowance.
-Every 15 minutes would be about 2,900 runs, which only makes sense in a public repo.
+This repo is public, so GitHub's standard runners cost nothing here.
+It runs every 15 minutes (`"7,22,37,52 * * * *"`), and each run takes about 1 minute.
+GitHub may pause scheduled runs in a public repo after 60 days with no commits; press Run workflow to wake it.
+In a private repo, use every 2 hours (`"41 */2 * * *"`) to stay inside GitHub Free's included minutes.
 
 Secrets are encrypted and hidden in logs, and the script never prints your IDs, keys or the server's IP.
 
 ## 1. The repo
 
-Already done: this private repo holds the workflow, the script and this README.
+Already done: this repo holds the workflow, the script and this README.
 
 ## 2. Create an Oracle API key (in the console, no CLI needed)
 
@@ -53,7 +50,7 @@ In the repo: Settings > Secrets and variables > Actions > New repository secret.
 2. Click "Oracle A1 free server retry" > Run workflow > Run workflow, to test once now.
 3. Click the run > `launch` > open "Try to create the A1 server" to read the log.
    The run page also shows a one-line summary at the bottom.
-   - "Oracle is out of A1 capacity right now": normal, it tries again in 2 hours.
+   - "Oracle is out of A1 capacity right now": normal, it tries again in 15 minutes.
    - A red X: open the step; a wrong secret shows up here. GitHub also emails you about failed runs.
 4. Then just leave it. GitHub may run schedules a few minutes late at busy times.
 

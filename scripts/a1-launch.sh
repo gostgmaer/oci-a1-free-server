@@ -9,6 +9,9 @@
 #   retry     - Oracle had no capacity / asked us to slow down; try next run
 # Exits non-zero only for real problems (bad secrets, limits, unknown errors).
 #
+# When a server exists, it writes its details (including the public IP) to the file
+# named by $DETAILS_FILE, for the workflow to email. That file is never printed.
+#
 # It never prints OCIDs, keys or the public IP, so the logs are safe in a public repo.
 
 set -euo pipefail
@@ -35,6 +38,44 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
+
+# Writes the server's details to $DETAILS_FILE (if set) without printing them.
+# Waits up to about 6 minutes for the server to be RUNNING with a public IP.
+write_details() {
+  local id="$1" state="" ip="" priv="" inst="" vnics="" i
+  [[ -n "${DETAILS_FILE:-}" ]] || return 0
+  for i in $(seq 1 36); do
+    inst="$(oci_json compute instance get --instance-id "$id" || true)"; [[ -n "$inst" ]] || inst='{}'
+    state="$(jq -r '.data["lifecycle-state"] // empty' <<<"$inst" 2>/dev/null || true)"
+    vnics="$(oci_json compute instance list-vnics --compartment-id "$COMPARTMENT" --instance-id "$id" || true)"; [[ -n "$vnics" ]] || vnics='{}'
+    ip="$(jq -r '[(.data // [])[] | .["public-ip"] // empty][0] // empty' <<<"$vnics" 2>/dev/null || true)"
+    priv="$(jq -r '[(.data // [])[] | .["private-ip"] // empty][0] // empty' <<<"$vnics" 2>/dev/null || true)"
+    if [[ "$state" == "RUNNING" && -n "$ip" ]]; then break; fi
+    sleep 10
+  done
+  if [[ -n "$ip" ]]; then echo "::add-mask::$ip"; fi
+  log "Server state: ${state:-unknown}. Public IP found: $([[ -n "$ip" ]] && echo yes || echo not yet)."
+  {
+    echo "Your free Oracle Cloud A1 server is ready."
+    echo
+    echo "Name:          $(jq -r '.data["display-name"] // "a1-free-ubuntu"' <<<"$inst" 2>/dev/null)"
+    echo "State:         ${state:-unknown}"
+    echo "Shape:         $SHAPE, $OCPUS OCPU / $MEMORY_GB GB memory (Always Free)"
+    echo "Image:         Canonical Ubuntu 24.04 (Arm, aarch64)"
+    echo "Region:        $(jq -r '.data.region // "ap-mumbai-1"' <<<"$inst" 2>/dev/null)"
+    echo "Availability:  $AD"
+    echo "Public IP:     ${ip:-not assigned yet, see the Oracle console}"
+    echo "Private IP:    ${priv:-unknown}"
+    echo "Open ports:    22 (SSH) only"
+    echo "Created:       $(jq -r '.data["time-created"] // "unknown"' <<<"$inst" 2>/dev/null)"
+    echo
+    echo "Connect from Windows PowerShell:"
+    echo "  ssh -i \$HOME\\.ssh\\id_rsa ubuntu@${ip:-<public-ip>}"
+    echo
+    echo "Oracle console: Compute > Instances > a1-free-ubuntu"
+    echo "The retry workflow turns itself off after this email."
+  } > "$DETAILS_FILE"
+}
 set_result() {
   log "Result: $1"
   if [[ -n "${GITHUB_OUTPUT:-}" ]]; then echo "result=$1" >> "$GITHUB_OUTPUT"; fi
@@ -77,6 +118,7 @@ oci_json compute instance list --compartment-id "$COMPARTMENT" --all > "$WORK/in
 LIVE_A1="$(jq --arg s "$SHAPE" '[.data[] | select(.shape==$s and (.["lifecycle-state"] | IN("TERMINATED","TERMINATING") | not))]' "$WORK/instances.json")"
 if [[ "$(jq 'length' <<<"$LIVE_A1")" -gt 0 ]]; then
   log "An A1 server already exists ($(jq -r '.[0]["display-name"] + " is " + .[0]["lifecycle-state"]' <<<"$LIVE_A1")). Nothing to do."
+  write_details "$(jq -r '.[0].id' <<<"$LIVE_A1")"
   set_result exists
   exit 0
 fi
@@ -159,8 +201,8 @@ CODE=$?
 set -e
 
 if [[ $CODE -eq 0 ]]; then
-  log "SUCCESS: Oracle accepted the server. It takes a minute or two to boot."
-  log "Find its public IP in the Oracle console: Compute > Instances > $INSTANCE_NAME."
+  log "SUCCESS: Oracle accepted the server. Waiting for it to boot..."
+  write_details "$(jq -r '.data.id' "$WORK/launch.json")"
   set_result created
   exit 0
 fi
